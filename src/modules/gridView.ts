@@ -8,12 +8,7 @@ import {
 import { GridWindowUI } from "./gridWindowUI";
 import { ItemTreeBridge } from "./itemTreeBridge";
 import { CoverProvider } from "./coverProvider";
-import {
-  importBookPerFile,
-  isBookFilePath,
-  pickAndImportBooks,
-  reportBookImportError,
-} from "./bookImport";
+import { pickAndImportBooks } from "./bookImport";
 import { getPref, observePrefs, setPref } from "../utils/prefs";
 
 const gridViews = new Map<Window, GridView>();
@@ -616,30 +611,8 @@ export class GridView {
       return;
     }
     if (tile && !this.tree.canDropFiles(event.dataTransfer, itemID)) return;
-    const transfer = event.dataTransfer;
-    const bookPaths =
-      !tile &&
-      transfer &&
-      !event.shiftKey &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.altKey
-        ? this.tree.getDroppedFilePaths(transfer)
-        : [];
-    if (
-      bookPaths.length &&
-      bookPaths.every(isBookFilePath) &&
-      this.tree.canDropFiles(transfer, undefined)
-    ) {
-      event.preventDefault();
-      event.stopPropagation();
-      if (transfer) transfer.dropEffect = "copy";
-      void importBookPerFile(this.win, bookPaths).catch((error) => {
-        ztoolkit.log("Failed to import dropped books", error);
-        reportBookImportError(this.win, error);
-      });
-      return;
-    }
+    // Zotero's native handler imports the files and lets Zotero decide what
+    // they are, so a dropped PDF is not forced to become a book.
     event.preventDefault();
     event.stopPropagation();
     void this.tree.dropFiles(event, itemID).catch((error) => {

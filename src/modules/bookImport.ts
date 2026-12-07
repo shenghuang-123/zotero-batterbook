@@ -60,7 +60,7 @@ interface ImportProgress {
   setProgress(percent: number): void;
 }
 
-export function isBookFilePath(path: string): boolean {
+function isBookFilePath(path: string): boolean {
   return /\.(pdf|epub)$/i.test(path);
 }
 
@@ -176,53 +176,6 @@ export async function importBookFiles(
     progress.close();
     throw error;
   }
-}
-
-/**
- * Add each dropped book file as its own book, so that dropping one PDF onto
- * the empty bookshelf shows exactly one new card.
- */
-export async function importBookPerFile(
-  win: _ZoteroTypes.MainWindow,
-  paths: string[],
-): Promise<Zotero.Item[]> {
-  const unique = [...new Set(paths)];
-  if (!unique.length) return [];
-  assertBookFiles(unique);
-  const collection = win.ZoteroPane.getSelectedCollection();
-  const context = resolveImportContext(win, {
-    collectionID: collection?.id,
-    libraryID: win.ZoteroPane.getSelectedLibraryID(),
-  });
-
-  const progress = new Zotero.ProgressWindow({ window: win });
-  const icon = `chrome://${addon.data.config.addonRef}/content/icons/favicon.svg`;
-  progress.changeHeadline(getString("importing-book"));
-  progress.show();
-  const books: Zotero.Item[] = [];
-  try {
-    for (const path of unique) {
-      const itemProgress = new progress.ItemProgress(icon, titleFromPath(path));
-      books.push(await createBookFromFiles([path], context, itemProgress));
-      itemProgress.setProgress(100);
-    }
-    progress.startCloseTimer(1500);
-  } catch (error) {
-    progress.close();
-    for (const book of books.reverse()) {
-      try {
-        await book.erase();
-      } catch (cleanupError) {
-        ztoolkit.log(
-          "Failed to clean up a partially imported book drop",
-          cleanupError,
-        );
-      }
-    }
-    throw error;
-  }
-  await win.ZoteroPane.selectItems(books.map((book) => book.id));
-  return books;
 }
 
 export async function addFilesToBook(
@@ -343,11 +296,4 @@ function showImportError(win: _ZoteroTypes.MainWindow, error: unknown): void {
     getString("import-failed"),
     message,
   );
-}
-
-export function reportBookImportError(
-  win: _ZoteroTypes.MainWindow,
-  error: unknown,
-): void {
-  showImportError(win, error);
 }

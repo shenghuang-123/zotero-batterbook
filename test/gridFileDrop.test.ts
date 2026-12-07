@@ -170,7 +170,7 @@ function addedItems(): number[] {
 describe("grid file drops", function () {
   this.timeout(30000);
 
-  it("adds a PDF dropped on the empty shelf as a book with its first page attached", async function () {
+  it("imports a PDF dropped on the empty shelf as Zotero does, a recognized top-level attachment", async function () {
     const grid = await openFileGrid({ items: 1 });
     const [parent] = grid.items;
     const title = inventBook().title;
@@ -182,33 +182,38 @@ describe("grid file drops", function () {
     );
     assert.isTrue(
       grid.grid.classList.contains("file-drop-target"),
-      "the shelf shows where the book will be added",
+      "the shelf shows where the file will be added",
     );
     assert.isTrue(grid.drop("whitespace", grid.fileTransfer([path])), "drop");
     grid.endDrag();
     assert.isFalse(grid.grid.classList.contains("file-drop-target"));
 
-    const [book] = await importsInto(grid);
-    assert.isTrue(book.isRegularItem(), "the dropped file becomes a book");
-    assert.equal(book.itemType, "book");
-    assert.equal(book.getField("title"), title);
-    assert.isTrue(
-      Zotero.Collections.get(grid.collection.id)!.hasItem(book),
-      "the book joins the shown collection",
-    );
-    const [attachment] = await attachmentsOf(book);
+    const [attachment] = await importsInto(grid);
     assert.isTrue(
       attachment.isPDFAttachment(),
       `the attachment is a PDF, got ${attachment.attachmentContentType}`,
     );
-    assert.equal(attachment.parentItemID, book.id);
+    assert.isNotOk(
+      attachment.parentItemID,
+      "the PDF stays a top-level attachment instead of becoming a book",
+    );
+    assert.equal(attachment.getField("title"), title);
+    assert.isTrue(
+      Zotero.Collections.get(grid.collection.id)!.hasItem(attachment),
+      "the attachment joins the shown collection",
+    );
     assert.isEmpty(parent.getAttachments());
     assert.isTrue(await IOUtils.exists(path), "copying keeps the source");
+    await until(
+      () => grid.recognized.includes(attachment.id),
+      "Zotero to retrieve metadata for the top-level PDF",
+      { observe: () => grid.recognized },
+    );
     await grid.settled();
-    await grid.showsItems([book]);
+    await grid.showsItems([attachment]);
   });
 
-  it("adds each of several dropped PDFs as its own book", async function () {
+  it("keeps each of several dropped PDFs a separate top-level attachment", async function () {
     const grid = await openFileGrid();
     const titles = [inventBook().title, inventBook().title];
     const paths = await Promise.all(
@@ -219,22 +224,31 @@ describe("grid file drops", function () {
 
     dropAccepted(grid, "whitespace", grid.fileTransfer(paths));
 
-    const books = await importsInto(grid, 2);
-    for (const book of books) await attachmentsOf(book);
-    await until(
-      () => books.every((book) => grid.selectedItems().includes(book.id)),
-      "the imported books to become the native selection",
-      { observe: () => grid.selectedItems() },
+    const attachments = await importsInto(grid, 2);
+    assert.isTrue(
+      attachments.every((item) => item.isPDFAttachment() && !item.parentItemID),
+      "each file is its own top-level attachment",
     );
-    await grid.settled();
+    // With several files, Zotero titles the attachments after importing them.
+    await until(
+      () => attachments.every((item) => item.getField("title")),
+      "the attachments to be titled after their files",
+      { observe: () => attachments.map((item) => item.getField("title")) },
+    );
     assert.sameMembers(
-      books.map((book) => book.getField("title")),
+      attachments.map((item) => item.getField("title")),
       titles.map((title, index) => `${title}-${index}`),
     );
-    assert.isTrue(books.every((book) => book.itemType === "book"));
+    await until(
+      () => attachments.every((item) => grid.recognized.includes(item.id)),
+      "Zotero to retrieve metadata for the top-level PDFs",
+      { observe: () => grid.recognized },
+    );
+    await grid.settled();
+    await grid.showsItems(attachments);
   });
 
-  it("imports a non-book file dropped on whitespace as a standalone attachment of the collection", async function () {
+  it("imports an image dropped on whitespace as a standalone attachment of the collection", async function () {
     const grid = await openFileGrid({ items: 1 });
     const [parent] = grid.items;
     const path = await scratchFile(
@@ -383,8 +397,7 @@ describe("grid file drops", function () {
         if (onTile) {
           await attachmentsOf(parent);
         } else {
-          const [book] = await importsInto(grid);
-          await attachmentsOf(book);
+          await importsInto(grid);
           await grid.settled();
         }
 

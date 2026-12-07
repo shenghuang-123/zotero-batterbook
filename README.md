@@ -16,8 +16,10 @@ Zotero's own reader.
   - hovering a book card fans out its attached book files, each opening on click
   - the bookshelf button at the right end of the item toolbar switches between
     the bookshelf and Zotero's list
-  - drag PDF/EPUB files from the file manager onto the empty shelf to add them
-    as books, or onto a book card to add them as further editions
+  - dropping files from the file manager works as in Zotero: a file dropped on
+    the shelf is imported by Zotero itself, which retrieves its metadata and
+    sets its item type, and a file dropped on a book card is added to that
+    book as another edition
 - **Manual import**
   - the toolbar add-book button imports several PDF/EPUB files as one book
     with several attachments, such as the original and a translation

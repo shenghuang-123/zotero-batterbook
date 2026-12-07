@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-07
+
+### Fixed
+
+- PDFs dropped on the bookshelf are imported through Zotero's native handler
+  again, so Zotero retrieves their metadata and decides their item type
+  instead of turning every PDF into a book
+
 ## [1.1.0] - 2026-11-25
 
 ### Added
